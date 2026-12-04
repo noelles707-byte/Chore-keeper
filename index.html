@@ -527,7 +527,8 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
     return null;
   }
   var curU=null;
-  function speak(txt){
+  function speak(txt){if(window.fully&&typeof fully.textToSpeech==="function"){fully.textToSpeech(txt);return}
+
     if(!("speechSynthesis" in window)||typeof SpeechSynthesisUtterance==="undefined"){toast("This screen can’t speak out loud");return}
     try{
       var ss=window.speechSynthesis,my=++spk;
