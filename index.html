@@ -129,6 +129,23 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
 .chore .say .t{flex:1}
 .chore .say.hl{background:#fff1b8}
 .chore .cb{flex:none;width:68px;height:68px;min-height:0;padding:0;margin-left:10px;font-size:32px}
+/* ---- point editing + meals ---- */
+.ptsedit{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px 0 10px;border-bottom:2px solid var(--line)}
+.ptsedit button{min-height:48px;padding:6px 14px}
+.edit .ptsedit input{width:90px;text-align:center}
+div.chore.meals{flex-wrap:wrap}
+.chore.meals .say{flex:1 1 170px}
+.meal-row{display:flex;gap:8px;margin-left:auto}
+.chore.meals .meal{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;padding:0;min-height:0;font-size:13px}
+.meal .sq{width:56px;height:56px;border:3px solid var(--muted);border-radius:10px;display:grid;place-items:center;font-size:28px;background:var(--surface);color:#fff}
+.meal.on .sq{background:var(--ok);border-color:var(--ok)}
+.kid{min-width:0}.kid ul{grid-template-columns:minmax(0,1fr)}.kid li{min-width:0}
+.kid .row input.n{width:0}
+.meal-row{flex:1 1 auto;justify-content:flex-end;gap:6px;min-width:0}
+.chore.meals .meal{flex:0 1 64px;min-width:0}.meal .sq{width:100%;max-width:56px;height:auto;aspect-ratio:1}
+@media (max-width:720px){.ptsedit{gap:4px}.ptsedit button{padding:4px 8px}.edit .ptsedit input{width:64px}.chore.meals .meal{font-size:10px}.chore.meals{padding:6px}}
+.meal-row{flex:1 0 196px}
+@media (max-width:600px){main,main.m3{grid-template-columns:minmax(0,1fr)}}
 /* ---- kids' store ---- */
 #p2{display:flex;flex-direction:column;padding-bottom:0;background:radial-gradient(circle,rgba(255,255,255,.55) 6px,transparent 7px) 0 0/54px 54px,#ffe3a0}
 #p2::after{content:"";flex:none;margin:auto -66px 0;height:clamp(110px,18vw,230px);border-top:8px solid #8a5a2c;background:conic-gradient(#f6dfae 25%,#e6bd78 0 50%,#f6dfae 0 75%,#e6bd78 0) 0 0/64px 64px}
@@ -620,6 +637,24 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
       {id:uid(),text:"Bowling",cost:25}]
   };
   var S,editing=false,tt;
+  var MEALS=["Breakfast","Lunch","Dinner"];
+  // One-time update: Schoolwork is worth 3, and "Finish meals" is added. Points are kept.
+  function upgrade(){
+    if(S.mv===1)return;
+    S.kids.forEach(function(k){
+      k.chores.forEach(function(c){
+        if(c.text.trim().toLowerCase()==="schoolwork"){if(c.done)c.got=c.pts;c.pts=3}
+      });
+      if(!k.chores.some(function(c){return c.meals}))
+        k.chores.push({id:uid(),text:"Finish meals",pts:1,done:false,meals:[false,false,false]});
+    });
+    S.mv=1;save();
+  }
+  // Points this chore has already given today
+  function earned(c){
+    if(c.meals)return c.meals.reduce(function(t,m){return t+(m||0)},0);
+    return c.done?(c.got||c.pts):0;
+  }
   var F='"Fredoka",ui-rounded,"Segoe UI",system-ui,sans-serif';
   var THEMES={
     classic:{name:"Classic",title:"Chore Points",k1:"#2f5fd0",k2:"#7a3fc9",bg:"#ffffff",star:"#b86e00",font:F,shape:"star",glyph:"",confetti:["#f2a100","#2f5fd0","#7a3fc9","#1f9d63","#e0457b","#ffd23f"],css:""},
@@ -1108,6 +1143,16 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
       var p=el("div","pts");p.appendChild(document.createTextNode("⭐ "+k.points));p.appendChild(el("small",null,"points"));
       h.appendChild(p);card.appendChild(h);
       var ul=el("ul");
+      if(editing){
+        var pl=el("li","ptsedit");
+        var setPts=function(v){k.points=Math.max(0,v);save();render()};
+        [-5,-1].forEach(function(d){var a=el("button",null,"−"+(-d));a.type="button";a.setAttribute("aria-label","Take away "+(-d)+" points");a.onclick=function(){setPts(k.points+d)};pl.appendChild(a)});
+        var pi=el("input","c");pi.type="number";pi.min="0";pi.value=k.points;pi.setAttribute("aria-label",k.name+" total points");
+        pi.onchange=function(){var v=parseInt(pi.value,10);setPts(isNaN(v)?k.points:v)};
+        pl.appendChild(pi);
+        [1,5].forEach(function(d){var a=el("button",null,"+"+d);a.type="button";a.setAttribute("aria-label","Add "+d+" points");a.onclick=function(){setPts(k.points+d)};pl.appendChild(a)});
+        ul.appendChild(pl);
+      }
       k.chores.forEach(function(c,ci){
         var li=el("li");
         if(editing){
@@ -1117,8 +1162,27 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
           var n=el("input","c");n.type="number";n.min="1";n.max="99";n.value=c.pts;n.setAttribute("aria-label","Points");
           n.onchange=function(){c.pts=Math.max(1,parseInt(n.value,10)||1);save()};
           var x=el("button","x","✕");x.setAttribute("aria-label","Delete chore");
-          x.onclick=function(){if(c.done)k.points=Math.max(0,k.points-c.pts);k.chores.splice(ci,1);save();render()};
+          x.onclick=function(){k.points=Math.max(0,k.points-earned(c));k.chores.splice(ci,1);save();render()};
           r.appendChild(t);r.appendChild(n);r.appendChild(x);li.appendChild(r);
+        } else if(c.meals){
+          var mb=el("div","chore meals"+(c.done?" done":""));
+          var ms=el("button","say");ms.type="button";ms.setAttribute("aria-label","Read aloud: "+c.text);
+          ms.appendChild(el("span","t",c.text));ms.appendChild(el("span","p","+"+c.pts+" each"));
+          ms.onclick=function(){speak(c.text);ms.classList.add("hl");setTimeout(function(){ms.classList.remove("hl")},1400)};
+          var row=el("div","meal-row");
+          MEALS.forEach(function(name,mi){
+            var on=!!c.meals[mi],q=el("button","meal"+(on?" on":""));q.type="button";
+            q.setAttribute("aria-pressed",on?"true":"false");q.setAttribute("aria-label",(on?"Undo ":"Mark done: ")+name);
+            q.appendChild(el("span","sq",on?"✓":""));q.appendChild(el("span",null,name));
+            q.onclick=function(ev){
+              if(on){k.points=Math.max(0,k.points-c.meals[mi]);c.meals[mi]=false}
+              else{c.meals[mi]=c.pts;k.points+=c.pts;burst(ev.clientX,ev.clientY,"star");chime();toast("Nice work, "+k.name+"! +"+c.pts+(c.pts===1?" point":" points"))}
+              c.done=c.meals.every(function(m){return !!m});
+              save();render();
+            };
+            row.appendChild(q);
+          });
+          mb.appendChild(ms);mb.appendChild(row);li.appendChild(mb);
         } else {
           var b=el("div","chore"+(c.done?" done":""));
           var sb=el("button","say");sb.type="button";sb.setAttribute("aria-label","Read aloud: "+c.text);
@@ -1129,8 +1193,8 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
           cb.setAttribute("aria-label",(c.done?"Undo ":"Mark done: ")+c.text);
           cb.onclick=function(ev){
             c.done=!c.done;
-            if(c.done){k.points+=c.pts;burst(ev.clientX,ev.clientY,"star");chime();toast("Nice work, "+k.name+"! +"+c.pts+" points")}
-            else k.points=Math.max(0,k.points-c.pts);
+            if(c.done){c.got=c.pts;k.points+=c.pts;burst(ev.clientX,ev.clientY,"star");chime();toast("Nice work, "+k.name+"! +"+c.pts+" points")}
+            else{k.points=Math.max(0,k.points-(c.got||c.pts));delete c.got}
             save();render();
           };
           b.appendChild(sb);b.appendChild(cb);li.appendChild(b);
@@ -1189,7 +1253,7 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
   }
   document.getElementById("editBtn").onclick=function(){editing=!editing;render()};
   document.getElementById("newDay").onclick=function(){
-    S.kids.forEach(function(k){k.chores.forEach(function(c){c.done=false})});
+    S.kids.forEach(function(k){k.chores.forEach(function(c){c.done=false;delete c.got;if(c.meals)c.meals=[false,false,false]})});
     save();render();toast("Fresh start. Checklists cleared, points kept.");
   };
   var cv=document.getElementById("fx"),cx=cv.getContext("2d"),P=[],raf=0;
@@ -1223,7 +1287,7 @@ div.chore{cursor:default;gap:8px;padding:8px 10px 8px 8px;border:2px solid var(-
     if(P.length)raf=requestAnimationFrame(tick);else{raf=0;cx.clearRect(0,0,cv.width,cv.height)}
   }
   setInterval(function(){if(!document.hidden)go(document.querySelector("#corners .l svg"))},9000);setTimeout(function(){setInterval(function(){go(document.querySelector("#corners .r svg"))},9000)},4500);
-  load();
+  load();upgrade();
   /* ---------- carnival page: lights, props, sounds ---------- */
   (function(){
     var L=document.getElementById("cvLights"),cols=["#ff4d6d","#ffd23f","#4dd2ff","#7dff6a","#ff9f40","#d78bff"],i,b;
